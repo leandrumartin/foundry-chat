@@ -179,7 +179,7 @@ def get_model_response(history: list[gr.MessageDict | gr.ChatMessage], session: 
                     except Exception as e:
                         print(f"Error calling tool '{function_name}': {e}")
                         result = {
-                            "role": "assistant",
+                            "role": "tool",
                             "tool_call_id": call_id,
                             "content": f"Error calling tool '{function_name}': {e}"
                         }
@@ -187,7 +187,7 @@ def get_model_response(history: list[gr.MessageDict | gr.ChatMessage], session: 
                 else:
                     print(f"Tool '{function_name}' not found.")
                     result = {
-                        "role": "assistant",
+                        "role": "tool",
                         "tool_call_id": call_id,
                         "content": f"Tool '{function_name}' not found."
                     }
@@ -195,7 +195,7 @@ def get_model_response(history: list[gr.MessageDict | gr.ChatMessage], session: 
             except json.JSONDecodeError as e:
                 print(f"Error decoding arguments for tool '{function_name}': {e}")
                 result = {
-                    "role": "assistant",
+                    "role": "tool",
                     "tool_call_id": call_id,
                     "content": f"Error decoding arguments for tool '{function_name}': {e}"
                 }
