@@ -84,6 +84,8 @@ def add_chunk_to_history(history: list[gr.MessageDict | gr.ChatMessage], chunk, 
             history[-1].content += chunk["content"]
         print(chunk["content"], end="", flush=True)
     else:
+        if type(history[-1]) == gr.ChatMessage:
+            history[-1].metadata["status"] = "done"
         if chunk["type"] == "text":
             history.append({"role": "assistant", "content": chunk["content"]})
             print(chunk["content"], end="", flush=True)
@@ -95,14 +97,14 @@ def add_chunk_to_history(history: list[gr.MessageDict | gr.ChatMessage], chunk, 
                     f"Called tool {function_name} with arguments {arguments_json} (call ID: {call_id})"
                     for call_id, function_name, arguments_json in tool_calls
                 ),
-                metadata={"title": "Tool calls"}
+                metadata={"title": "Tool calls", "status": "pending"}
             ))
             print(f"\nTool calls: {tool_calls}", end="", flush=True)
         elif chunk["type"] == "reasoning":
             history.append(gr.ChatMessage(
                 role="assistant",
                 content=chunk["content"],
-                metadata={"title": "Reasoning"}
+                metadata={"title": "Reasoning", "status": "pending"}
             ))
             print(f"\nReasoning: {chunk["content"]}", end="", flush=True)
 
@@ -155,6 +157,8 @@ def get_model_response(history: list[gr.MessageDict | gr.ChatMessage], session: 
     if len(tool_calls) > 0:
         tool_functions = tool_registry.get_tool_functions()
         for call_id, function_name, arguments_json in tool_calls:
+            if type(history[-1]) == gr.ChatMessage:
+                history[-1].metadata["status"] = "done"
             if runtime.stop_event.is_set():
                 break
             try:
