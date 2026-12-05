@@ -40,6 +40,7 @@ class FoundryManager:
         self._session_settings: dict[str, dict] = {}
         self._manager: FoundryLocalManager = self._get_initialized_manager()
         self.loaded_model_names: list[str] = []
+        self._pending_request: Request|None = None
 
     def _get_initialized_manager(self) -> FoundryLocalManager:
         """Initialize the FoundryLocalManager with the application configuration. Load all execution providers, print
@@ -135,7 +136,7 @@ class FoundryManager:
         # Stream the response token by token
         self._sessions[session_hash].set_streaming(True)
 
-        with Request() as request:
+        with (self._pending_request or Request()) as request:
             for message in history:
                 request.add_item(
                     MessageItem(
@@ -184,6 +185,8 @@ class FoundryManager:
                     self._sessions[session_hash].set_options(RequestOptions(tool_choice=ToolChoice.AUTO))
 
                 yield {"type": "tool_call_list", "content": tool_calls}
+
+        self._pending_request = None
 
     def unload_model(self, model_name: str) -> None:
         """Unload a model from memory. If the model is not loaded, does nothing."""
@@ -306,3 +309,20 @@ class FoundryManager:
                         print(f"Error adding tool definition for {tool['name']}: {e}")
 
             self._session_settings[session_hash]["available_tools"] = available_tools
+
+    def add_message_without_responding(self, history: list[dict]) -> None:
+        """Add a message to the chat session without generating a response."""
+
+        # Add a message to a pending Request. It does not need to actually be added to the session until the request is
+        #  processed and a response is generated, so we don't actually add it to the session here.
+        if self._pending_request is None:
+            self._pending_request = Request()
+        assert self._pending_request is not None
+
+        for message in history:
+            self._pending_request.add_item(
+                MessageItem(
+                    role=role_map.get(message["role"], MessageRole.NONE),
+                    content=message["content"]
+                )
+            )
