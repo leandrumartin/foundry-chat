@@ -110,7 +110,7 @@ def add_chunk_to_history(history: list[gr.MessageDict | gr.ChatMessage], chunk, 
 
     return history, chunk["type"]
 
-def get_model_response(history: list[gr.MessageDict | gr.ChatMessage], session: SessionContext, enabled_tools: list[str], request: gr.Request, tool_results: list[dict] | None = None):
+def get_model_response(history: list[gr.MessageDict | gr.ChatMessage], session: SessionContext, enabled_tools: list[str], user_role: str, request: gr.Request, tool_results: list[dict] | None = None):
     """Get a response from the currently loaded model based on transformed user input and any conversation history that needs to be restored.
     """
     runtime = get_runtime(request)
@@ -126,7 +126,7 @@ def get_model_response(history: list[gr.MessageDict | gr.ChatMessage], session: 
 
     user_input_object = None
     if session.pending_user_input != "":
-        user_input_object = {"role": "user", "content": session.pending_user_input}
+        user_input_object = {"role": user_role, "content": session.pending_user_input}
         history.append(user_input_object)
         session.pending_user_input = ""
         yield history
@@ -141,6 +141,10 @@ def get_model_response(history: list[gr.MessageDict | gr.ChatMessage], session: 
             history_to_pass = [user_input_object]
         else:
             history_to_pass = []
+
+    if user_role != "user":
+        manager.add_message_without_responding(history_to_pass)
+        return
 
     tool_calls = []
     last_chunk_type = None
@@ -329,12 +333,21 @@ def main():
                     reasoning_tags=[("<think>", "</think>")],
                     )
 
-                chat_input = gr.MultimodalTextbox(
-                    interactive=True,
-                    submit_btn=True,
-                    stop_btn=True,
-                    placeholder="Ask anything...",
-                )
+                with gr.Row():
+                    role_choice = gr.Dropdown(
+                        label="Role",
+                        choices=["user", "system", "developer"],
+                        value="user",
+                        scale=1
+                    )
+
+                    chat_input = gr.MultimodalTextbox(
+                        interactive=True,
+                        submit_btn=True,
+                        stop_btn=True,
+                        placeholder="Ask anything...",
+                        scale=5
+                    )
             with gr.Column(scale=1, min_width=100):
                 gr.Markdown("### Tools")
 
@@ -379,7 +392,7 @@ def main():
                 queue=True,
             ).then(
                 get_model_response,
-                inputs=[chatbot, session_state, enabled_tools],
+                inputs=[chatbot, session_state, enabled_tools, role_choice],
                 outputs=[chatbot],
                 queue=True,
             ).then(
